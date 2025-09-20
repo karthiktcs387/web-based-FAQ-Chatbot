@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FAQ Chatbot</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for a clean look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        #chat-log::-webkit-scrollbar {
+            width: 6px;
+        }
+        #chat-log::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        #chat-log::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 3px;
+        }
+        #chat-log::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af;
+        }
+        .chat-bubble {
+            opacity: 0;
+            transform: translateY(10px);
+            animation: popIn 0.3s forwards;
+        }
+        @keyframes popIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-200 flex items-center justify-center min-h-screen">
+
+    <div class="w-full max-w-lg mx-auto bg-white rounded-2xl shadow-2xl flex flex-col h-[80vh]">
+        <!-- Header -->
+        <div class="bg-blue-600 text-white p-4 rounded-t-2xl shadow-md flex items-center">
+            <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center mr-4">
+                 <i class="fas fa-robot text-2xl text-blue-600"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold">FAQ Assistant</h1>
+                <p class="text-sm opacity-90">I'm here to answer your questions!</p>
+            </div>
+        </div>
+
+        <!-- Chat Log -->
+        <div id="chat-log" class="flex-grow p-6 overflow-y-auto bg-gray-50">
+            <!-- Chat messages will be appended here -->
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 border-t border-gray-200 bg-white rounded-b-2xl">
+            <div class="flex items-center space-x-3">
+                <input type="text" id="user-input" class="flex-grow w-full border border-gray-300 rounded-full px-5 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 transition" placeholder="Ask a question...">
+                <button id="send-btn" class="bg-blue-600 text-white rounded-full w-12 h-12 flex items-center justify-center hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-transform transform hover:scale-110">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DOM Element References ---
+        const chatLog = document.getElementById('chat-log');
+        const userInput = document.getElementById('user-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        // --- FAQ Data Store ---
+        // This is where we collect and store our FAQs.
+        const faqs = {
+            "What are your business hours?": "Our office is open from 9 AM to 6 PM, Monday through Friday.",
+            "How can I reset my password?": "You can reset your password by clicking the 'Forgot Password' link on the login page and following the instructions sent to your email.",
+            "What is your return policy?": "We offer a 30-day return policy on all unopened products. Please visit our returns page for more details.",
+            "Do you offer international shipping?": "Yes, we ship to most countries worldwide. Shipping costs and delivery times vary by location.",
+            "How do I contact customer support?": "You can contact our support team via email at support@example.com or by calling our toll-free number at 1-800-123-4567.",
+            "Where are you located?": "Our headquarters is located at 123 Innovation Drive, Tech City.",
+            "Can I track my order?": "Yes, once your order has shipped, you will receive a confirmation email with a tracking number.",
+            "What payment methods do you accept?": "We accept all major credit cards, PayPal, and bank transfers."
+        };
+
+        // --- NLP Preprocessing Functions ---
+
+        // A list of common words to ignore (stopwords)
+        const stopwords = ['i', 'me', 'my', 'myself', 'we', 'our', 'ours', 'ourselves', 'you', 'your', 'yours', 'yourself', 'yourselves', 'he', 'him', 'his', 'himself', 'she', 'her', 'hers', 'herself', 'it', 'its', 'itself', 'they', 'them', 'their', 'theirs', 'themselves', 'what', 'which', 'who', 'whom', 'this', 'that', 'these', 'those', 'am', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'having', 'do', 'does', 'did', 'doing', 'a', 'an', 'the', 'and', 'but', 'if', 'or', 'because', 'as', 'until', 'while', 'of', 'at', 'by', 'for', 'with', 'about', 'against', 'between', 'into', 'through', 'during', 'before', 'after', 'above', 'below', 'to', 'from', 'up', 'down', 'in', 'out', 'on', 'off', 'over', 'under', 'again', 'further', 'then', 'once', 'here', 'there', 'when', 'where', 'why', 'how', 'all', 'any', 'both', 'each', 'few', 'more', 'most', 'other', 'some', 'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than', 'too', 'very', 's', 't', 'can', 'will', 'just', 'don', 'should', 'now'];
+
+        /**
+         * Cleans and tokenizes text: converts to lowercase, removes punctuation, and splits into words.
+         * @param {string} text The input text.
+         * @returns {string[]} An array of cleaned words.
+         */
+        function preprocess(text) {
+            // Convert to lowercase and remove punctuation
+            const cleanedText = text.toLowerCase().replace(/[^\w\s]/gi, '');
+            // Tokenize (split into words) and filter out stopwords
+            return cleanedText.split(/\s+/).filter(word => word && !stopwords.includes(word));
+        }
+
+        // --- Core Chatbot Logic ---
+
+        /**
+         * Finds the best matching FAQ for a user's question based on keyword similarity.
+         * @param {string} userQuestion The question asked by the user.
+         * @returns {string} The best matching answer or a default response.
+         */
+        function findBestMatch(userQuestion) {
+            const userTokens = preprocess(userQuestion);
+            let bestMatch = { score: 0, answer: "I'm sorry, I don't understand that question. Could you please rephrase it or ask something else?" };
+
+            if (userTokens.length === 0) {
+                return bestMatch.answer;
+            }
+
+            // Iterate through each FAQ
+            for (const question in faqs) {
+                const faqTokens = preprocess(question);
+                let score = 0;
+
+                // Calculate a simple match score
+                userTokens.forEach(token => {
+                    if (faqTokens.includes(token)) {
+                        score++;
+                    }
+                });
+
+                // Update the best match if the current one has a higher score
+                if (score > bestMatch.score) {
+                    bestMatch.score = score;
+                    bestMatch.answer = faqs[question];
+                }
+            }
+
+            return bestMatch.answer;
+        }
+
+        // --- UI Handling ---
+        
+        /**
+         * Appends a message to the chat log.
+         * @param {string} message The message content.
+         * @param {string} sender 'user' or 'bot'.
+         */
+        function appendMessage(message, sender) {
+            const messageWrapper = document.createElement('div');
+            messageWrapper.classList.add('chat-bubble', 'mb-4', 'flex');
+
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('p-3', 'rounded-lg', 'max-w-xs', 'lg:max-w-md');
+
+            if (sender === 'user') {
+                messageWrapper.classList.add('justify-end');
+                messageElement.classList.add('bg-blue-600', 'text-white');
+            } else {
+                messageWrapper.classList.add('justify-start');
+                messageElement.classList.add('bg-gray-200', 'text-gray-800');
+            }
+            
+            messageElement.textContent = message;
+            messageWrapper.appendChild(messageElement);
+            chatLog.appendChild(messageWrapper);
+            
+            // Scroll to the bottom
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        /**
+         * Handles the entire process of sending a message and getting a response.
+         */
+        function handleSendMessage() {
+            const userQuestion = userInput.value.trim();
+            if (userQuestion === "") return;
+
+            appendMessage(userQuestion, 'user');
+            userInput.value = "";
+            
+            // Simulate bot thinking time for a better user experience
+            setTimeout(() => {
+                const botResponse = findBestMatch(userQuestion);
+                appendMessage(botResponse, 'bot');
+            }, 500);
+        }
+
+        // --- Event Listeners ---
+        sendBtn.addEventListener('click', handleSendMessage);
+        userInput.addEventListener('keypress', (event) => {
+            if (event.key === 'Enter') {
+                handleSendMessage();
+            }
+        });
+
+        // --- Initial Greeting ---
+        window.addEventListener('load', () => {
+             appendMessage("Hello! How can I help you today?", 'bot');
+        });
+
+    </script>
+</body>
+</html>
